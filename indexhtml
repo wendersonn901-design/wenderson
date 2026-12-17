@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meus Investimentos</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181b22;
+      --gold: #d4af37;
+      --gold-hover: #f0c84b;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #2a2f3a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 { color: var(--gold); font-size: 1.6rem; letter-spacing: 0.5px; }
+
+    .resumo {
+      background: var(--card);
+      border: 1px solid var(--gold);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .resumo span { color: var(--muted); font-size: 0.9rem; display: block; margin-bottom: 4px; }
+    .resumo strong { color: var(--gold); font-size: 1.8rem; }
+
+    .form-box {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    input, select, button {
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f1115;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    input:focus, select:focus { outline: none; border-color: var(--gold); }
+
+    button {
+      grid-column: span 2;
+      background: var(--gold);
+      color: #000;
+      font-weight: bold;
+      border: none;
+      cursor: pointer;
+    }
+
+    button:hover { background: var(--gold-hover); }
+
+    .grid-ativos {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      position: relative;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .ticker { color: var(--gold); font-weight: bold; font-size: 1.2rem; }
+    .badge {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #252a34;
+      color: var(--muted);
+    }
+
+    .info { font-size: 0.9rem; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .info strong { color: var(--text); }
+
+    .total-ativo {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      color: var(--gold);
+      font-weight: bold;
+    }
+
+    .btn-remover {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: transparent;
+      color: #ef4444;
+      padding: 2px 6px;
+      font-size: 0.8rem;
+      grid-column: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>MEUS INVESTIMENTOS</h1>
+  </header>
+
+  <div class="resumo">
+    <span>Patrimônio Total</span>
+    <strong id="patrimonio-total">R$ 0,00</strong>
+  </div>
+
+  <div class="form-box">
+    <input type="text" id="ticker" placeholder="Ticker (ex: PETR4)" style="text-transform: uppercase;">
+    <select id="tipo">
+      <option value="Ação">Ação</option>
+      <option value="FII">Fundo Imobiliário</option>
+    </select>
+    <input type="number" id="qtd" placeholder="Quantidade de cotas">
+    <input type="number" id="preco" step="0.01" placeholder="Preço médio (R$)">
+    <button onclick="adicionarAtivo()">+ Adicionar Ativo</button>
+  </div>
+
+  <div class="grid-ativos" id="lista-ativos"></div>
+
+  <script>
+    const ativosIniciais = [
+      { ticker: 'PETR4', tipo: 'Ação', qtd: 0, preco: 0 },
+      { ticker: 'CXSE3', tipo: 'Ação', qtd: 0, preco: 0 },
+      { ticker: 'BBDC4', tipo: 'Ação', qtd: 0, preco: 0 },
+      { ticker: 'BBAS3', tipo: 'Ação', qtd: 0, preco: 0 },
+      { ticker: 'RZAG11', tipo: 'FII', qtd: 0, preco: 0 },
+      { ticker: 'SNEL11', tipo: 'FII', qtd: 0, preco: 0 },
+      { ticker: 'GGRC11', tipo: 'FII', qtd: 0, preco: 0 },
+      { ticker: 'MXRF11', tipo: 'FII', qtd: 0, preco: 0 }
+    ];
+
+    let carteira = JSON.parse(localStorage.getItem('minhaCarteira')) || ativosIniciais;
+
+    function formatarMoeda(valor) {
+      return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function renderizar() {
+      const lista = document.getElementById('lista-ativos');
+      const totalEl = document.getElementById('patrimonio-total');
+      lista.innerHTML = '';
+      let somaTotal = 0;
+
+      carteira.forEach((ativo, index) => {
+        const subtotal = ativo.qtd * ativo.preco;
+        somaTotal += subtotal;
+
+        lista.innerHTML += `
+          <div class="card">
+            <div class="card-header">
+              <span class="ticker">${ativo.ticker}</span>
+              <span class="badge">${ativo.tipo}</span>
+            </div>
+            <div class="info"><span>Cotas:</span> <strong>${ativo.qtd}</strong></div>
+            <div class="info"><span>Preço:</span> <strong>${formatarMoeda(ativo.preco)}</strong></div>
+            <div class="total-ativo">
+              <span>Total:</span>
+              <span>${formatarMoeda(subtotal)}</span>
+            </div>
+            <button class="btn-remover" onclick="removerAtivo(${index})" title="Remover">✕</button>
+          </div>
+        `;
+      });
+
+      totalEl.innerText = formatarMoeda(somaTotal);
+      localStorage.setItem('minhaCarteira', JSON.stringify(carteira));
+    }
+
+    function adicionarAtivo() {
+      const ticker = document.getElementById('ticker').value.trim().toUpperCase();
+      const tipo = document.getElementById('tipo').value;
+      const qtd = parseFloat(document.getElementById('qtd').value) || 0;
+      const preco = parseFloat(document.getElementById('preco').value) || 0;
+
+      if (!ticker) return alert('Digite o código do ativo.');
+
+      const existente = carteira.findIndex(a => a.ticker === ticker);
+      if (existente >= 0) {
+        carteira[existente] = { ticker, tipo, qtd, preco };
+      } else {
+        carteira.push({ ticker, tipo, qtd, preco });
+      }
+
+      document.getElementById('ticker').value = '';
+      document.getElementById('qtd').value = '';
+      document.getElementById('preco').value = '';
+      renderizar();
+    }
+
+    function removerAtivo(index) {
+      carteira.splice(index, 1);
+      renderizar();
+    }
+
+    renderizar();
+  </script>
+</body>
+</html>
